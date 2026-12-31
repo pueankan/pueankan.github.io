@@ -1,6 +1,7 @@
 // ภาพหมู่บ้านบนหน้าแรก หนึ่งหน้าต่าง = หนึ่งห้อง ห้องที่จ่ายครบแล้วไฟติด
 import { esc } from './ui.js';
-const WALL = ['#f6e6cc', '#eccdb0', '#d3e3d6', '#f2d7c8', '#dcdff0', '#f1e5bd'], ROOF = ['#b9583e', '#3f6f90', '#4c7c5d', '#8f4c3b', '#5b5f92', '#ab772e'];
+export const WALL = ['#f6e6cc', '#eccdb0', '#d3e3d6', '#f2d7c8', '#dcdff0', '#f1e5bd'];
+export const ROOF = ['#b9583e', '#3f6f90', '#4c7c5d', '#8f4c3b', '#5b5f92', '#ab772e'];
 const f = n => Math.round(n * 10) / 10;
 
 const win = (x, y, w, h2, on) => on

@@ -1,5 +1,5 @@
 /** @OnlyCurrentDoc */
-// เว็บห้องเช่า หลังบ้าน เวอร์ชัน 26-12-31 17:59 สร้างจากโค้ดต้นฉบับ ห้ามแก้ตรงนี้
+// เว็บห้องเช่า หลังบ้าน เวอร์ชัน 26-12-31 19:04 สร้างจากโค้ดต้นฉบับ ห้ามแก้ตรงนี้
 var HC = (() => {
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -76,7 +76,7 @@ var HC = (() => {
     return { ...b, eu, ec: r2(ec), wu, wc: r2(wc), total, left: r2(total - (b.paid || 0)) };
   }
   function index(s) {
-    const room = {}, prop = {}, bill = {}, byRoom = {}, payOf = {};
+    const room = {}, prop = {}, bill = {}, byRoom = {}, payOf = {}, con = {}, consOf = {}, picOf = {};
     s.rooms.forEach((r) => {
       room[r.id] = r;
       byRoom[r.id] = [];
@@ -93,8 +93,17 @@ var HC = (() => {
       (payOf[p.bill] = payOf[p.bill] || []).push(p);
     });
     Object.values(payOf).forEach((a) => a.sort((x, y) => x.d + (x.at || "") < y.d + (y.at || "") ? 1 : -1));
+    (s.cons || []).forEach((c) => {
+      (consOf[c.room] = consOf[c.room] || []).push(c);
+      if (!c.out) con[c.room] = c;
+    });
+    Object.values(consOf).forEach((a) => a.sort((x, y) => (x.out || "9") + x.at < (y.out || "9") + y.at ? 1 : -1));
+    (s.pics || []).forEach((p) => {
+      const k = p.kind + ":" + p.ref;
+      (picOf[k] = picOf[k] || []).push(p);
+    });
     const rounds = [...new Set(s.bills.map((b) => b.ym))].sort().reverse();
-    return { room, prop, bill, byRoom, payOf, rounds, cur: rounds[0] || null };
+    return { room, prop, bill, byRoom, payOf, con, consOf, picOf, rounds, cur: rounds[0] || null };
   }
   var latest = (ix, roomId) => (ix.byRoom[roomId] || [])[0] || null;
   var waitsMeter = (b, r) => !!r && (needE(r) && !isNum(b.e1) || needW(r) && !isNum(b.w1));
@@ -128,16 +137,17 @@ var HC = (() => {
   }
   var blocked = (k) => k.meter.length + k.send.length + k.money.length > 0;
   function newBill(r, ym, s, ix) {
-    const L = latest(ix, r.id);
+    const L = latest(ix, r.id), gone = L && (ix.consOf[r.id] || []).find((c) => c.out && c.bill === L.id);
+    const e = gone && isNum(gone.e1) ? gone.e1 : L ? isNum(L.e1) ? L.e1 : L.e0 : null, w = gone && isNum(gone.w1) ? gone.w1 : L ? isNum(L.w1) ? L.w1 : L.w0 : null;
     return calc({
       id: ym.replace("-", "") + "-" + r.id,
       room: r.id,
       ym,
-      e0: L ? isNum(L.e1) ? L.e1 : L.e0 : null,
+      e0: e,
       e1: null,
-      w0: L ? isNum(L.w1) ? L.w1 : L.w0 : null,
+      w0: w,
       w1: null,
-      carry: L ? L.left : 0,
+      carry: L && !gone ? L.left : 0,
       disc: 0,
       note: "",
       rent: r.rent || 0,
@@ -176,8 +186,21 @@ var HC = (() => {
   var BILL_KEYS = ["e0", "e1", "w0", "w1", "rent", "er", "wr", "tr", "carry", "disc", "note"];
   var ROOM_KEYS = ["name", "prop", "addr", "rent", "dep", "trash", "em", "ef", "wm", "wf", "wmin", "st", "ten", "tel", "note", "er", "wr", "vac", "own"];
   var SET_KEYS = ["e", "w", "wminU", "wminB", "trash", "head", "sub", "foot", "due", "acct", "pp", "color"];
+  var PIC_KINDS = ["slip", "e", "w", "con", "prop"];
+  var CON0 = { id: "", room: "", ten: "", tel: "", start: "", end: "", dep: 0, note: "", out: "", bill: "", e0: null, e1: null, ec: 0, w0: null, w1: null, wc: 0, rent: 0, dmg: 0, dmgNote: "", owe: 0, toBill: 0, kept: 0, back: 0, got: false, pid: "", at: "" };
+  var isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+  function settleCalc(s, ix, r, o) {
+    const L = latest(ix, r.id), c = ix.con[r.id], last = (k) => L ? isNum(L[k + "1"]) ? L[k + "1"] : L[k + "0"] : null;
+    const e0 = needE(r) ? last("e") : null, w0 = needW(r) ? last("w") : null, e1 = needE(r) && isNum(o.e1) ? o.e1 : e0, w1 = needW(r) && isNum(o.w1) ? o.w1 : w0;
+    const er = isNum(r.er) ? r.er : s.set.e, wr = isNum(r.wr) ? r.wr : s.set.w, eu = needE(r) ? units(e0, e1) || 0 : 0, wu = needW(r) ? units(w0, w1) || 0 : 0;
+    const ec = r2(eu * er), wc = r2(wu > 0 && r.wmin && wu < (s.set.wminU || 0) ? s.set.wminB || 0 : wu * wr);
+    const dep = isNum(o.dep) ? o.dep : c ? c.dep : r.dep || 0, rent = o.rent || 0, dmg = o.dmg || 0, owe = L ? L.left : 0;
+    const charge = r2(ec + wc + rent + dmg), back = r2(dep - owe - charge), short = back < 0 ? -back : 0, got = !!o.got && short > 0;
+    const debt = Math.max(0, owe), toBill = got ? debt : Math.min(debt, dep), kept = got ? charge : Math.min(charge, r2(dep - toBill - Math.min(0, owe)));
+    return { bill: L ? L.id : "", e0, e1, eu, er, ec, w0, w1, wu, wr, wc, dep, rent, dmg, owe, charge, back, short, got, toBill: r2(toBill), kept: r2(Math.max(0, kept)) };
+  }
   function apply(s, o, now) {
-    const ix = index(s), ch = { bills: [], pays: [], rooms: [], exps: [], props: [] }, del = { pays: [], exps: [] };
+    const ix = index(s), ch = { bills: [], pays: [], rooms: [], exps: [], props: [], cons: [], pics: [] }, del = { pays: [], exps: [], cons: [], pics: [] };
     const done = (msg, extra) => ({ ch, del, msg, ...extra });
     const bill = () => need(ix.bill[o.bill], "ไม่พบบิลใบนี้ ลองกดอัปเดตข้อมูล");
     const room = () => need(ix.room[o.room], "ไม่พบห้องนี้ ลองกดอัปเดตข้อมูล");
@@ -305,6 +328,8 @@ var HC = (() => {
         if (!ix.prop[n.prop]) throw err("เลือกที่พัก");
         if (s.rooms.some((r) => r.id !== n.id && r.name === n.name)) throw err("มีห้องชื่อนี้อยู่แล้ว");
         ch.rooms.push(n);
+        const c = ix.con[n.id];
+        if (c && (c.ten !== n.ten || c.tel !== n.tel || c.dep !== n.dep)) ch.cons.push({ ...c, ten: n.ten, tel: n.tel, dep: n.dep });
         return done(old ? "แก้ข้อมูลห้องแล้ว" : "เพิ่มห้องแล้ว");
       }
       case "moveout": {
@@ -318,6 +343,82 @@ var HC = (() => {
         const r = room();
         ch.rooms.push({ ...r, st: TENANT, ten: String(o.ten || "").trim(), tel: String(o.tel || "").trim(), vac: "" });
         return done(r.name + " มีผู้เช่าแล้ว");
+      }
+      case "con": {
+        const r = room(), c = ix.con[r.id], x = o.set || {}, n = { ...c || { ...CON0, id: need(o.cid, "รายการไม่ครบ"), room: r.id, ten: r.st === VACANT ? "" : r.ten, tel: r.st === VACANT ? "" : r.tel, dep: r.dep || 0, at: now.at } };
+        ["ten", "tel", "start", "end", "note"].forEach((k) => {
+          if (k in x) n[k] = String(x[k] == null ? "" : x[k]).trim();
+        });
+        if ("dep" in x) n.dep = money(x.dep || 0);
+        if (n.dep < 0) throw err("เงินประกันติดลบไม่ได้");
+        if (n.start && !isDay(n.start) || n.end && !isDay(n.end)) throw err("วันที่ไม่ถูกต้อง");
+        if (n.start && n.end && n.end <= n.start) throw err("วันหมดสัญญาต้องหลังวันเข้าอยู่");
+        const isNew = r.st === VACANT;
+        ch.cons.push(n);
+        ch.rooms.push({ ...r, st: TENANT, ten: n.ten, tel: n.tel, dep: n.dep, vac: "" });
+        return done(isNew ? r.name + " มีผู้เช่าแล้ว" : "บันทึกสัญญาแล้ว");
+      }
+      case "uncon": {
+        const c = (s.cons || []).find((x) => x.id === o.cid);
+        if (c && c.out) throw err("สัญญานี้ปิดไปแล้ว");
+        if (c) del.cons.push(c.id);
+        return done("ลบสัญญาแล้ว");
+      }
+      case "settle": {
+        const r = room(), L = latest(ix, r.id), old = ix.con[r.id], d = o.d || now.d;
+        if ((s.cons || []).some((c2) => c2.id === o.cid && c2.out)) return done("บันทึกไว้แล้ว");
+        if (r.st === VACANT) throw err("ห้องนี้ว่างอยู่แล้ว");
+        if (!isDay(d) || d > now.d) throw err("วันย้ายออกเป็นวันข้างหน้า");
+        if (L && waitsMeter(L, r)) throw err("จดมิเตอร์บิลรอบนี้ของห้องก่อน");
+        const v = { e1: numOrNull(o.e1), w1: numOrNull(o.w1), dep: "dep" in o ? money(o.dep || 0) : void 0, rent: money(o.rent || 0), dmg: money(o.dmg || 0), got: o.got };
+        if (v.rent < 0 || v.dmg < 0 || v.dep < 0) throw err("จำนวนเงินติดลบไม่ได้");
+        const k = settleCalc(s, ix, r, v);
+        if (needE(r)) {
+          const m = badReading(k.e0, k.e1, "e");
+          if (m) throw err("มิเตอร์ไฟ " + m);
+        }
+        if (needW(r)) {
+          const m = badReading(k.w0, k.w1, "w");
+          if (m) throw err("มิเตอร์น้ำ " + m);
+        }
+        const c = { ...old || { ...CON0, id: need(o.cid, "รายการไม่ครบ"), room: r.id, ten: r.ten, tel: r.tel, at: now.at }, out: d, bill: k.bill, dmgNote: String(o.dmgNote || "").trim(), pid: "" };
+        ["e0", "e1", "ec", "w0", "w1", "wc", "dep", "rent", "dmg", "owe", "toBill", "kept", "back", "got"].forEach((f) => {
+          c[f] = k[f];
+        });
+        if (L && L.left > 0) {
+          c.pid = need(o.pid, "รายการไม่ครบ");
+          const p = { id: o.pid, bill: L.id, d, amt: k.toBill, note: k.toBill > 0 ? "หักจากเงินประกันตอนย้ายออก" : "ย้ายออก ยังค้าง", at: now.at };
+          ch.pays.push(p);
+          ch.bills.push({ ...sumPay(L, s.pays.concat(p)), sentAt: L.sentAt || now.at, sentTot: L.total });
+        }
+        ch.cons.push(c);
+        ch.rooms.push({ ...r, st: VACANT, ten: "", tel: "", vac: d });
+        return done(r.name + " ย้ายออกแล้ว");
+      }
+      case "unsettle": {
+        const c = need((s.cons || []).find((x) => x.id === o.cid), "ไม่พบสัญญานี้"), r = need(ix.room[c.room], "ไม่พบห้องนี้"), L = latest(ix, r.id);
+        if (!c.out) return done("ยกเลิกไปแล้ว");
+        if (r.st !== VACANT || L && L.id !== c.bill) throw err("ยกเลิกไม่ได้แล้ว ห้องนี้มีคนใหม่หรือเปิดรอบใหม่ไปแล้ว");
+        if (c.pid && s.pays.some((p) => p.id === c.pid)) {
+          del.pays.push(c.pid);
+          ch.bills.push(sumPay(L, s.pays.filter((p) => p.id !== c.pid)));
+        }
+        ch.cons.push({ ...CON0, id: c.id, room: c.room, ten: c.ten, tel: c.tel, start: c.start, end: c.end, dep: c.dep, note: c.note, at: c.at });
+        ch.rooms.push({ ...r, st: TENANT, ten: c.ten, tel: c.tel, vac: "" });
+        return done("ยกเลิกการย้ายออกแล้ว");
+      }
+      case "pic": {
+        if (!/^[a-z0-9]{24,40}$/.test(o.pic || "") || !PIC_KINDS.includes(o.kind)) throw err("รูปไม่ถูกต้อง");
+        if (!(o.kind === "prop" ? ix.prop[o.ref] : o.kind === "con" ? (s.cons || []).some((c) => c.id === o.ref) : ix.bill[o.ref])) throw err("ไม่พบรายการของรูปนี้");
+        ch.pics.push({ id: o.pic, kind: o.kind, ref: o.ref, at: now.at });
+        if (["e", "w", "prop"].includes(o.kind)) (ix.picOf[o.kind + ":" + o.ref] || []).forEach((p) => {
+          if (p.id !== o.pic) del.pics.push(p.id);
+        });
+        return done("เก็บรูปแล้ว");
+      }
+      case "unpic": {
+        if ((s.pics || []).some((p) => p.id === o.pic)) del.pics.push(o.pic);
+        return done("ลบรูปแล้ว");
       }
       case "exp": {
         const n = { id: need(o.eid, "รายการไม่ครบ"), d: o.d || now.d, cat: need(String(o.cat || "").trim(), "เลือกว่าเป็นรายจ่ายอะไร"), prop: o.prop || "", amt: money(o.amt), note: String(o.note || "").trim(), at: now.at };
@@ -349,7 +450,7 @@ var HC = (() => {
       return [...m.values()];
     };
     const c = res.ch || {}, d = res.del || {};
-    return { ...s, bills: up(s.bills, c.bills), pays: up(s.pays, c.pays, d.pays), rooms: up(s.rooms, c.rooms), props: up(s.props, c.props), exps: up(s.exps, c.exps, d.exps), set: res.set || s.set };
+    return { ...s, bills: up(s.bills, c.bills), pays: up(s.pays, c.pays, d.pays), rooms: up(s.rooms, c.rooms), props: up(s.props, c.props), exps: up(s.exps, c.exps, d.exps), cons: up(s.cons || [], c.cons, d.cons), pics: up(s.pics || [], c.pics, d.pics), set: res.set || s.set };
   }
   function totals(list) {
     const t = { n: 0, rent: 0, ec: 0, wc: 0, tr: 0, carry: 0, disc: 0, total: 0, paid: 0, left: 0, eu: 0, wu: 0 };
@@ -366,15 +467,18 @@ var HC = (() => {
   // src/server.js
   var TAB = { set: 1002, props: 1003, rooms: 1004, bills: 1005, pays: 967952866, exps: 1008 };
   var LOG = "เว็บ_ประวัติ";
+  var OWN = { cons: "เว็บ_สัญญา", pics: "เว็บ_รูป" };
   var MAP = {
     bills: { id: ["ReadingID", "s"], room: ["RoomID", "s"], ym: ["เดือน", "m"], e0: ["ไฟครั้งก่อน", "n"], e1: ["ไฟครั้งนี้", "n"], w0: ["น้ำครั้งก่อน", "n"], w1: ["น้ำครั้งนี้", "n"], carry: ["ค้างยกมา", "z"], disc: ["ส่วนลด", "z"], note: ["หมายเหตุ", "s"], rent: ["ค่าเช่า", "z"], er: ["อัตราไฟ", "z"], eu: ["หน่วยไฟ", "z"], ec: ["ค่าไฟ", "z"], wr: ["อัตราน้ำ", "z"], wu: ["หน่วยน้ำ", "z"], wc: ["ค่าน้ำ", "z"], tr: ["ค่าขยะ", "z"], total: ["รวม", "z"], paid: ["รับแล้ว", "z"], paidAt: ["วันที่รับเงิน", "d"], left: ["คงเหลือ", "z"], sentAt: ["ส่งบิลเมื่อ", "t"], sentTot: ["ยอดตอนส่ง", "n"] },
     rooms: { id: ["RoomID", "s"], name: ["ชื่อห้อง", "s"], prop: ["PropertyID", "s"], addr: ["ที่อยู่", "s"], rent: ["ค่าเช่า", "z"], dep: ["เงินประกัน", "z"], trash: ["ค่าขยะ", "z"], em: ["แบบค่าไฟ", "s"], ef: ["ค่าไฟเหมา", "z"], wm: ["แบบค่าน้ำ", "s"], wf: ["ค่าน้ำเหมา", "z"], wmin: ["น้ำขั้นต่ำ", "คิด|ไม่คิด"], st: ["สถานะ", "s"], ten: ["ผู้เช่า", "s"], tel: ["เบอร์โทร", "s"], note: ["หมายเหตุ", "s"], er: ["อัตราไฟพิเศษ", "n"], wr: ["อัตราน้ำพิเศษ", "n"], vac: ["ว่างตั้งแต่", "d"], own: ["เจ้าของ", "s"] },
     props: { id: ["PropertyID", "s"], name: ["ชื่อที่พัก", "s"], acct: ["บัญชีรับเงินเฉพาะ", "s"], pp: ["พร้อมเพย์เฉพาะ", "s"] },
     pays: { id: ["PaymentID", "s"], bill: ["ReadingID", "s"], d: ["วันที่", "d"], amt: ["จำนวน", "z"], note: ["หมายเหตุ", "s"], at: ["บันทึกเมื่อ", "t"] },
     exps: { id: ["ExpenseID", "s"], d: ["วันที่", "d"], cat: ["หมวด", "s"], prop: ["PropertyID", "s"], amt: ["จำนวน", "z"], note: ["หมายเหตุ", "s"], at: ["บันทึกเมื่อ", "t"] },
+    cons: { id: ["รหัส", "s"], room: ["RoomID", "s"], ten: ["ผู้เช่า", "s"], tel: ["เบอร์โทร", "s"], start: ["วันเข้าอยู่", "d"], end: ["วันหมดสัญญา", "d"], dep: ["เงินประกัน", "z"], note: ["หมายเหตุ", "s"], out: ["วันย้ายออก", "d"], bill: ["บิลสุดท้าย", "s"], e0: ["ไฟก่อนออก", "n"], e1: ["ไฟวันออก", "n"], ec: ["ค่าไฟช่วงสุดท้าย", "z"], w0: ["น้ำก่อนออก", "n"], w1: ["น้ำวันออก", "n"], wc: ["ค่าน้ำช่วงสุดท้าย", "z"], rent: ["ค่าเช่าช่วงสุดท้าย", "z"], dmg: ["ค่าเสียหาย", "z"], dmgNote: ["เสียหายอะไร", "s"], owe: ["บิลค้าง", "z"], toBill: ["หักเข้าบิล", "z"], kept: ["หักไว้นอกบิล", "z"], back: ["คืนประกัน", "z"], got: ["เก็บส่วนที่ขาดแล้ว", "ใช่|ไม่"], pid: ["PaymentID", "s"], at: ["บันทึกเมื่อ", "t"] },
+    pics: { id: ["รหัสรูป", "s"], kind: ["ชนิด", "s"], ref: ["ของรายการ", "s"], at: ["บันทึกเมื่อ", "t"] },
     set: { id: ["ID", "s"], e: ["ค่าไฟต่อหน่วย", "z"], w: ["ค่าน้ำต่อหน่วย", "z"], wminU: ["น้ำขั้นต่ำหน่วย", "z"], wminB: ["ค่าน้ำขั้นต่ำ", "z"], trash: ["เก็บค่าขยะ", "เก็บ|ไม่เก็บ"], head: ["หัวบิล", "s"], sub: ["บรรทัดรองหัวบิล", "s"], foot: ["ข้อความท้ายบิล", "s"], due: ["กำหนดชำระ", "s"], acct: ["บัญชีรับเงิน", "s"], pp: ["พร้อมเพย์", "s"], color: ["สีบิล", "s"] }
   };
-  var TEXT_SAFE = { bills: ["id", "room"], rooms: ["id", "tel"], pays: ["id", "bill"], exps: ["id"], props: ["pp", "acct"], set: ["pp", "acct"] };
+  var TEXT_SAFE = { bills: ["id", "room"], rooms: ["id", "tel"], pays: ["id", "bill"], exps: ["id"], props: ["pp", "acct"], cons: ["id", "room", "tel", "bill", "pid"], pics: ["id", "kind", "ref"], set: ["pp", "acct"] };
   var CATS = ["ค่าซ่อมแซม", "ค่าไฟหลวง", "ค่าน้ำหลวง", "ค่าแรงช่าง/คนงาน", "ภาษีและค่าธรรมเนียม", "ซื้อของใช้/อุปกรณ์", "อื่นๆ"];
   var ss;
   var tz;
@@ -424,7 +528,8 @@ var HC = (() => {
     return s;
   }
   function table(k) {
-    const sh = sheetOf(k), raw = sh.getDataRange().getValues(), head = raw[0].map((x) => String(x).trim()), m = MAP[k], col = {}, rows = [], at = {};
+    if (OWN[k] && !open().getSheetByName(OWN[k])) return { k, sh: null, rows: [], at: {} };
+    const sh = OWN[k] ? ss.getSheetByName(OWN[k]) : sheetOf(k), raw = sh.getDataRange().getValues(), head = raw[0].map((x) => String(x).trim()), m = MAP[k], col = {}, rows = [], at = {};
     Object.keys(m).forEach((f) => {
       const i = head.indexOf(m[f][0]);
       if (i >= 0) col[f] = i;
@@ -444,10 +549,10 @@ var HC = (() => {
   }
   function load() {
     const t = {};
-    Object.keys(TAB).forEach((k) => {
+    Object.keys(TAB).concat(Object.keys(OWN)).forEach((k) => {
       t[k] = table(k);
     });
-    return { t, s: { set: t.set.rows[0] || {}, props: t.props.rows, rooms: t.rooms.rows, bills: t.bills.rows, pays: t.pays.rows, exps: t.exps.rows } };
+    return { t, s: { set: t.set.rows[0] || {}, props: t.props.rows, rooms: t.rooms.rows, bills: t.bills.rows, pays: t.pays.rows, exps: t.exps.rows, cons: t.cons.rows, pics: t.pics.rows } };
   }
   function patch(tb, old, now, row) {
     const cells = Object.keys(MAP[tb.k]).filter((f) => tb.col[f] != null && old[f] !== now[f]).map((f) => ({ f, c: tb.col[f], v: write(now[f], MAP[tb.k][f][1]) })).sort((a, b) => a.c - b.c);
@@ -464,6 +569,18 @@ var HC = (() => {
   }
   function append(tb, list) {
     if (!list.length) return;
+    if (!tb.sh) {
+      const f = Object.keys(MAP[tb.k]);
+      tb.sh = open().insertSheet(OWN[tb.k], ss.getSheets().length);
+      tb.sh.getRange(1, 1, 1, f.length).setValues([f.map((x) => MAP[tb.k][x][0])]);
+      tb.sh.setFrozenRows(1);
+      tb.col = {};
+      f.forEach((x, i) => {
+        tb.col[x] = i;
+      });
+      tb.width = f.length;
+      tb.last = 1;
+    }
     const m = MAP[tb.k], start = tb.last + 1, need2 = start + list.length - 1;
     if (tb.sh.getMaxRows() < need2) tb.sh.insertRowsAfter(tb.sh.getMaxRows(), need2 - tb.sh.getMaxRows());
     const rg = tb.sh.getRange(start, 1, list.length, tb.width);
@@ -488,7 +605,7 @@ var HC = (() => {
     tb.last += list.length;
   }
   function save(t, before, after, touched, gone) {
-    ["rooms", "bills", "pays", "exps", "props"].forEach((k) => {
+    ["rooms", "bills", "pays", "exps", "props", "cons", "pics"].forEach((k) => {
       const ids = touched[k];
       if (!ids || !ids.size) return;
       const was = new Map(before[k].map((x) => [x.id, x])), cur = new Map(after[k].map((x) => [x.id, x])), fresh = [];
@@ -500,7 +617,7 @@ var HC = (() => {
       });
       append(t[k], fresh);
     });
-    ["pays", "exps"].forEach((k) => {
+    ["pays", "exps", "cons", "pics"].forEach((k) => {
       [...gone[k] || []].filter((id) => t[k].at[id]).map((id) => t[k].at[id]).sort((a, b) => b - a).forEach((r) => t[k].sh.deleteRow(r));
     });
     if (before.set !== after.set) patch(t.set, before.set, after.set, 2);
@@ -652,7 +769,7 @@ var HC = (() => {
       try {
         const cache = CacheService.getScriptCache(), { t, s } = load(), now = clock(), out = [], log = [];
         let cur = s;
-        const touched = { bills: /* @__PURE__ */ new Set(), pays: /* @__PURE__ */ new Set(), rooms: /* @__PURE__ */ new Set(), exps: /* @__PURE__ */ new Set(), props: /* @__PURE__ */ new Set() }, gone = { pays: /* @__PURE__ */ new Set(), exps: /* @__PURE__ */ new Set() };
+        const touched = { bills: /* @__PURE__ */ new Set(), pays: /* @__PURE__ */ new Set(), rooms: /* @__PURE__ */ new Set(), exps: /* @__PURE__ */ new Set(), props: /* @__PURE__ */ new Set(), cons: /* @__PURE__ */ new Set(), pics: /* @__PURE__ */ new Set() }, gone = { pays: /* @__PURE__ */ new Set(), exps: /* @__PURE__ */ new Set(), cons: /* @__PURE__ */ new Set(), pics: /* @__PURE__ */ new Set() };
         list.forEach((o) => {
           if (o.id && cache.get("o:" + o.id)) {
             out.push({ id: o.id, ok: true, msg: "บันทึกไว้แล้ว" });
@@ -693,7 +810,7 @@ var HC = (() => {
           if (r.ok && r.id) cache.put("o:" + r.id, "1", 21600);
         });
         const pick = (k) => cur[k].filter((x) => touched[k].has(x.id));
-        return { res: out, at: now.at, ch: { bills: pick("bills"), pays: pick("pays"), rooms: pick("rooms"), exps: pick("exps") }, del: { pays: [...gone.pays], exps: [...gone.exps] }, set: cur.set !== s.set ? cur.set : void 0 };
+        return { res: out, at: now.at, ch: { bills: pick("bills"), pays: pick("pays"), rooms: pick("rooms"), exps: pick("exps"), cons: pick("cons"), pics: pick("pics") }, del: { pays: [...gone.pays], exps: [...gone.exps], cons: [...gone.cons], pics: [...gone.pics] }, set: cur.set !== s.set ? cur.set : void 0 };
       } finally {
         lock.releaseLock();
       }

@@ -16,7 +16,7 @@ export async function api(a, d) {
   if (j.error === 'unauthorized') { onGate(); const e = new Error('เข้าสู่ระบบใหม่อีกครั้ง'); e.gate = 1; throw e; }
   const e = new Error(j.error || 'ทำรายการไม่สำเร็จ'); if (j.code === 'busy' || r.status >= 500) e.net = 1; throw e;
 }
-const slim = s => ({ set: s.set, props: s.props, rooms: s.rooms, bills: s.bills, pays: s.pays, exps: s.exps });
+const slim = s => ({ set: s.set, props: s.props, rooms: s.rooms, bills: s.bills, pays: s.pays, exps: s.exps, cons: s.cons || [], pics: s.pics || [] });
 function rebuild() {
   let s = S.base; if (!s) return;
   S.q.forEach(o => { try { s = C.merge(s, C.apply(s, o, o.now)); } catch { } });

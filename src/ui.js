@@ -41,6 +41,9 @@ const P = {
   list: '<path d="M4 7l1.500 1.500L8 6M4 15l1.500 1.500L8 14M12 7.500h8M12 15.500h8"/>',
   later: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
   chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
+  cam: '<path d="M4 8h3.500l1.500-2.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.300"/>',
+  doc: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/>',
+  pin: '<path d="M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.300"/>',
   photo: '<path d="M4 5h16v14H4zM4 15l5-4 4 3 3-2 4 3M15.500 9v.01"/>',
 };
 export const ico = (n, c) => raw(`<svg class="i${c ? ' ' + c : ''}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`);
