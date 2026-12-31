@@ -1,4 +1,4 @@
-const V='hc-cbf7e2bc33',S=["/","/app.e0f9c53496.css","/app.d4252c7e9f.js","/bill.a86317e3aa.js","/icon.svg","/icon-180.png","/manifest.webmanifest"];
+const V='hc-e9b667097f',S=["/","/app.e0f9c53496.css","/app.b00812628a.js","/bill.a86317e3aa.js","/icon.svg","/icon-180.png","/manifest.webmanifest"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>Promise.all(S.map(u=>c.add(new Request(u,{cache:'reload'}))))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/api/'))return;
