@@ -133,6 +133,26 @@ const CON0 = { id: '', room: '', ten: '', tel: '', start: '', end: '', dep: 0, n
 const isDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
 export const dayDiff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
+const skipIn = (r, ym) => ({ ...r, skip: [...new Set((r.skip || '').split(' ').filter(Boolean).concat(ym))].sort().slice(-4).join(' ') });
+// รายจ่ายประจำที่ถึงวันแล้วแต่ยังไม่ได้ลง (ดูเดือนนี้กับเดือนก่อน)
+export function recDue(s, today) {
+  const out = [], cur = today.slice(0, 7), have = new Set(s.exps.map(e => e.id));
+  (s.recs || []).forEach(r => [ymAdd(cur, -1), cur].forEach(ym => {
+    if (ym < r.from || (r.skip || '').split(' ').includes(ym)) return; const [y, m] = ym.split('-').map(Number), d = ym + '-' + pad(Math.min(r.day, new Date(Date.UTC(y, m, 0)).getUTCDate())), eid = 'a-' + r.id + '-' + ym.replace('-', '');
+    if (d <= today && !have.has(eid)) out.push({ r, ym, d, eid });
+  }));
+  return out.sort((a, b) => a.d.localeCompare(b.d));
+}
+// ทุกห้องของรอบนี้จดมิเตอร์และจ่ายครบ ไม่มีใครค้าง
+export const allPaid = (s, ix) => { const l = ix.cur ? billsOf(s, ix.cur) : []; return l.length > 0 && l.every(b => b.left <= 0 && !waitsMeter(b, ix.room[b.room])); };
+// งานที่ระบบทำเองทุกวัน: วันที่ 1 เปิดรอบใหม่ถ้าจ่ายครบทุกห้อง และลงรายจ่ายประจำที่ยอดเท่าเดิมทุกเดือน
+export function autoOps(s, today, open) {
+  const ix = index(s), n = nextRound(ix, today), out = [];
+  if (open && today.slice(8) === '01' && n && ymAdd(n, 1) === today.slice(0, 7) && allPaid(s, ix)) out.push({ op: 'open', ym: n });
+  recDue(s, today).filter(x => x.r.fixed).forEach(x => out.push({ op: 'exp', eid: x.eid, d: x.d, cat: x.r.cat, prop: x.r.prop, amt: x.r.amt, note: x.r.note }));
+  return out;
+}
+
 // คิดเงินตอนย้ายออก: ยอดบิลที่ค้าง + ไฟน้ำหลังบิลสุดท้าย + ค่าเช่าช่วงสุดท้าย + ค่าเสียหาย หักจากเงินประกัน
 export function settleCalc(s, ix, r, o) {
   const L = latest(ix, r.id), c = ix.con[r.id], last = k => L ? (isNum(L[k + '1']) ? L[k + '1'] : L[k + '0']) : null;
@@ -148,7 +168,7 @@ export function settleCalc(s, ix, r, o) {
 // รับคำสั่งหนึ่งอย่าง คืนรายการที่ต้องเปลี่ยน ไม่แก้ข้อมูลเดิมในมือ
 // now = { d:'2026-12-31', at:'2026-12-31 17:00:00' } เวลาไทย
 export function apply(s, o, now) {
-  const ix = index(s), ch = { bills: [], pays: [], rooms: [], exps: [], props: [], cons: [], pics: [] }, del = { pays: [], exps: [], cons: [], pics: [] };
+  const ix = index(s), ch = { bills: [], pays: [], rooms: [], exps: [], props: [], cons: [], pics: [], recs: [] }, del = { pays: [], exps: [], cons: [], pics: [], recs: [] };
   const done = (msg, extra) => ({ ch, del, msg, ...extra });
   const bill = () => need(ix.bill[o.bill], 'ไม่พบบิลใบนี้ ลองกดอัปเดตข้อมูล');
   const room = () => need(ix.room[o.room], 'ไม่พบห้องนี้ ลองกดอัปเดตข้อมูล');
@@ -311,12 +331,25 @@ export function apply(s, o, now) {
     }
     case 'unpic': { if ((s.pics || []).some(p => p.id === o.pic)) del.pics.push(o.pic); return done('ลบรูปแล้ว'); }
     case 'exp': {
+      if (s.exps.some(e => e.id === o.eid)) return done('ลงไว้แล้ว');
       const n = { id: need(o.eid, 'รายการไม่ครบ'), d: o.d || now.d, cat: need(String(o.cat || '').trim(), 'เลือกว่าเป็นรายจ่ายอะไร'), prop: o.prop || '', amt: money(o.amt), note: String(o.note || '').trim(), at: now.at };
       if (n.amt <= 0) throw err('ใส่จำนวนเงิน');
       ch.exps.push(n);
       return done('บันทึกรายจ่าย ' + fmt(n.amt) + ' บาทแล้ว');
     }
-    case 'unexp': { if (s.exps.some(e => e.id === o.eid)) del.exps.push(o.eid); return done('ลบรายจ่ายแล้ว'); }
+    case 'rec': { // รายจ่ายประจำ
+      const old = (s.recs || []).find(x => x.id === o.rid), x = o.set || {}, n = { ...(old || { id: need(o.rid, 'รายการไม่ครบ'), cat: '', prop: '', amt: 0, day: 1, note: '', fixed: false, from: now.d.slice(0, 7), skip: '', at: now.at }) };
+      ['cat', 'prop', 'note'].forEach(k => { if (k in x) n[k] = String(x[k] || '').trim(); });
+      if ('amt' in x) n.amt = money(x.amt || 0); if ('day' in x) n.day = Number(x.day); if ('fixed' in x) n.fixed = !!x.fixed;
+      if (!n.cat) throw err('เลือกว่าเป็นรายจ่ายอะไร');
+      if (!(n.day >= 1 && n.day <= 31) || n.day % 1) throw err('วันที่ต้องเป็น 1 ถึง 31');
+      if (n.amt < 0 || (n.fixed && !(n.amt > 0))) throw err('ใส่จำนวนเงิน');
+      ch.recs.push(n); return done(old ? 'แก้รายจ่ายประจำแล้ว' : 'ตั้งรายจ่ายประจำแล้ว');
+    }
+    case 'unrec': { if ((s.recs || []).some(x => x.id === o.rid)) del.recs.push(o.rid); return done('เลิกรายจ่ายประจำแล้ว'); }
+    case 'skiprec': { const r = need((s.recs || []).find(x => x.id === o.rid), 'ไม่พบรายการนี้'); ch.recs.push(skipIn(r, o.ym)); return done('ข้ามเดือนนี้แล้ว'); }
+    case 'unexp': { const m = /^a-(.+)-(\d{6})$/.exec(o.eid || ''), rc = m && (s.recs || []).find(x => x.id === m[1]); if (rc) ch.recs.push(skipIn(rc, m[2].slice(0, 4) + '-' + m[2].slice(4))); // ลบรายการที่มาจากรายจ่ายประจำ = เดือนนั้นไม่ต้องลงซ้ำ
+      if (s.exps.some(e => e.id === o.eid)) del.exps.push(o.eid); return done('ลบรายจ่ายแล้ว'); }
     case 'set': {
       const n = { ...s.set };
       SET_KEYS.forEach(k => { if (k in o.set) n[k] = ['e', 'w', 'wminU', 'wminB'].includes(k) ? money(o.set[k] || 0) : k === 'trash' ? !!o.set[k] : String(o.set[k] == null ? '' : o.set[k]).trim(); });
@@ -335,7 +368,7 @@ export function merge(s, res) {
     return [...m.values()];
   };
   const c = res.ch || {}, d = res.del || {};
-  return { ...s, bills: up(s.bills, c.bills), pays: up(s.pays, c.pays, d.pays), rooms: up(s.rooms, c.rooms), props: up(s.props, c.props), exps: up(s.exps, c.exps, d.exps), cons: up(s.cons || [], c.cons, d.cons), pics: up(s.pics || [], c.pics, d.pics), set: res.set || s.set };
+  return { ...s, bills: up(s.bills, c.bills), pays: up(s.pays, c.pays, d.pays), rooms: up(s.rooms, c.rooms), props: up(s.props, c.props), exps: up(s.exps, c.exps, d.exps), cons: up(s.cons || [], c.cons, d.cons), pics: up(s.pics || [], c.pics, d.pics), recs: up(s.recs || [], c.recs, d.recs), set: res.set || s.set };
 }
 
 // ยอดรวมของบิลชุดหนึ่ง

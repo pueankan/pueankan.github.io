@@ -5,7 +5,7 @@ import * as C from './core.js';
 const TAB = { set: 1002, props: 1003, rooms: 1004, bills: 1005, pays: 967952866, exps: 1008 };
 const LOG = 'เว็บ_ประวัติ';
 // แท็บที่เว็บนี้สร้างเอง แอปเดิมไม่รู้จักและไม่ยุ่ง
-const OWN = { cons: 'เว็บ_สัญญา', pics: 'เว็บ_รูป' };
+const OWN = { cons: 'เว็บ_สัญญา', pics: 'เว็บ_รูป', recs: 'เว็บ_รายจ่ายประจำ' };
 // [ชื่อช่องในชีต, ชนิด] n=ตัวเลข s=ข้อความ d=วันที่ t=วันเวลา m=เดือน
 const MAP = {
   bills: { id: ['ReadingID', 's'], room: ['RoomID', 's'], ym: ['เดือน', 'm'], e0: ['ไฟครั้งก่อน', 'n'], e1: ['ไฟครั้งนี้', 'n'], w0: ['น้ำครั้งก่อน', 'n'], w1: ['น้ำครั้งนี้', 'n'], carry: ['ค้างยกมา', 'z'], disc: ['ส่วนลด', 'z'], note: ['หมายเหตุ', 's'], rent: ['ค่าเช่า', 'z'], er: ['อัตราไฟ', 'z'], eu: ['หน่วยไฟ', 'z'], ec: ['ค่าไฟ', 'z'], wr: ['อัตราน้ำ', 'z'], wu: ['หน่วยน้ำ', 'z'], wc: ['ค่าน้ำ', 'z'], tr: ['ค่าขยะ', 'z'], total: ['รวม', 'z'], paid: ['รับแล้ว', 'z'], paidAt: ['วันที่รับเงิน', 'd'], left: ['คงเหลือ', 'z'], sentAt: ['ส่งบิลเมื่อ', 't'], sentTot: ['ยอดตอนส่ง', 'n'] },
@@ -14,10 +14,11 @@ const MAP = {
   pays: { id: ['PaymentID', 's'], bill: ['ReadingID', 's'], d: ['วันที่', 'd'], amt: ['จำนวน', 'z'], note: ['หมายเหตุ', 's'], at: ['บันทึกเมื่อ', 't'] },
   exps: { id: ['ExpenseID', 's'], d: ['วันที่', 'd'], cat: ['หมวด', 's'], prop: ['PropertyID', 's'], amt: ['จำนวน', 'z'], note: ['หมายเหตุ', 's'], at: ['บันทึกเมื่อ', 't'] },
   cons: { id: ['รหัส', 's'], room: ['RoomID', 's'], ten: ['ผู้เช่า', 's'], tel: ['เบอร์โทร', 's'], start: ['วันเข้าอยู่', 'd'], end: ['วันหมดสัญญา', 'd'], dep: ['เงินประกัน', 'z'], note: ['หมายเหตุ', 's'], out: ['วันย้ายออก', 'd'], bill: ['บิลสุดท้าย', 's'], e0: ['ไฟก่อนออก', 'n'], e1: ['ไฟวันออก', 'n'], ec: ['ค่าไฟช่วงสุดท้าย', 'z'], w0: ['น้ำก่อนออก', 'n'], w1: ['น้ำวันออก', 'n'], wc: ['ค่าน้ำช่วงสุดท้าย', 'z'], rent: ['ค่าเช่าช่วงสุดท้าย', 'z'], dmg: ['ค่าเสียหาย', 'z'], dmgNote: ['เสียหายอะไร', 's'], owe: ['บิลค้าง', 'z'], toBill: ['หักเข้าบิล', 'z'], kept: ['หักไว้นอกบิล', 'z'], back: ['คืนประกัน', 'z'], got: ['เก็บส่วนที่ขาดแล้ว', 'ใช่|ไม่'], pid: ['PaymentID', 's'], at: ['บันทึกเมื่อ', 't'] },
+  recs: { id: ['รหัส', 's'], cat: ['หมวด', 's'], prop: ['PropertyID', 's'], amt: ['จำนวน', 'z'], day: ['ทุกวันที่', 'z'], note: ['หมายเหตุ', 's'], fixed: ['ยอดเท่าเดิม', 'ใช่|ไม่'], from: ['เริ่มเดือน', 's'], skip: ['เดือนที่ข้าม', 's'], at: ['บันทึกเมื่อ', 't'] },
   pics: { id: ['รหัสรูป', 's'], kind: ['ชนิด', 's'], ref: ['ของรายการ', 's'], at: ['บันทึกเมื่อ', 't'] },
   set: { id: ['ID', 's'], e: ['ค่าไฟต่อหน่วย', 'z'], w: ['ค่าน้ำต่อหน่วย', 'z'], wminU: ['น้ำขั้นต่ำหน่วย', 'z'], wminB: ['ค่าน้ำขั้นต่ำ', 'z'], trash: ['เก็บค่าขยะ', 'เก็บ|ไม่เก็บ'], head: ['หัวบิล', 's'], sub: ['บรรทัดรองหัวบิล', 's'], foot: ['ข้อความท้ายบิล', 's'], due: ['กำหนดชำระ', 's'], acct: ['บัญชีรับเงิน', 's'], pp: ['พร้อมเพย์', 's'], color: ['สีบิล', 's'] },
 };
-const TEXT_SAFE = { bills: ['id', 'room'], rooms: ['id', 'tel'], pays: ['id', 'bill'], exps: ['id'], props: ['pp', 'acct'], cons: ['id', 'room', 'tel', 'bill', 'pid'], pics: ['id', 'kind', 'ref'], set: ['pp', 'acct'] };
+const TEXT_SAFE = { bills: ['id', 'room'], rooms: ['id', 'tel'], pays: ['id', 'bill'], exps: ['id'], props: ['pp', 'acct'], cons: ['id', 'room', 'tel', 'bill', 'pid'], pics: ['id', 'kind', 'ref'], recs: ['id', 'from', 'skip'], set: ['pp', 'acct'] };
 const CATS = ['ค่าซ่อมแซม', 'ค่าไฟหลวง', 'ค่าน้ำหลวง', 'ค่าแรงช่าง/คนงาน', 'ภาษีและค่าธรรมเนียม', 'ซื้อของใช้/อุปกรณ์', 'อื่นๆ'];
 
 let ss, tz;
@@ -67,7 +68,7 @@ function table(k) {
 }
 function load() {
   const t = {}; Object.keys(TAB).concat(Object.keys(OWN)).forEach(k => { t[k] = table(k); });
-  return { t, s: { set: t.set.rows[0] || {}, props: t.props.rows, rooms: t.rooms.rows, bills: t.bills.rows, pays: t.pays.rows, exps: t.exps.rows, cons: t.cons.rows, pics: t.pics.rows } };
+  return { t, s: { set: t.set.rows[0] || {}, props: t.props.rows, rooms: t.rooms.rows, bills: t.bills.rows, pays: t.pays.rows, exps: t.exps.rows, cons: t.cons.rows, pics: t.pics.rows, recs: t.recs.rows } };
 }
 // เขียนเฉพาะช่องที่เปลี่ยน ช่องอื่นที่แอปเดิมใช้อยู่ไม่ถูกแตะ
 function patch(tb, old, now, row) {
@@ -100,13 +101,13 @@ function append(tb, list) {
   list.forEach((o, i) => { tb.at[o.id] = start + i; }); tb.last += list.length;
 }
 function save(t, before, after, touched, gone) {
-  ['rooms', 'bills', 'pays', 'exps', 'props', 'cons', 'pics'].forEach(k => {
+  ['rooms', 'bills', 'pays', 'exps', 'props', 'cons', 'pics', 'recs'].forEach(k => {
     const ids = touched[k]; if (!ids || !ids.size) return;
     const was = new Map(before[k].map(x => [x.id, x])), cur = new Map(after[k].map(x => [x.id, x])), fresh = [];
     ids.forEach(id => { const n = cur.get(id); if (!n) return; if (was.has(id)) patch(t[k], was.get(id), n, t[k].at[id]); else fresh.push(n); });
     append(t[k], fresh);
   });
-  ['pays', 'exps', 'cons', 'pics'].forEach(k => { [...(gone[k] || [])].filter(id => t[k].at[id]).map(id => t[k].at[id]).sort((a, b) => b - a).forEach(r => t[k].sh.deleteRow(r)); });
+  ['pays', 'exps', 'cons', 'pics', 'recs'].forEach(k => { [...(gone[k] || [])].filter(id => t[k].at[id]).map(id => t[k].at[id]).sort((a, b) => b - a).forEach(r => t[k].sh.deleteRow(r)); });
   if (before.set !== after.set) patch(t.set, before.set, after.set, 2);
 }
 function history(list) {
@@ -181,12 +182,13 @@ const account = {
     props().deleteProperty('u:' + u); const all = props().getProperties(); Object.keys(all).forEach(k => { if (k.indexOf('s:') === 0 && JSON.parse(all[k]).u === u) props().deleteProperty(k); });
     return {};
   },
+  auto(d, me) { owner(me); props().setProperty('auto', d.on ? 'on' : 'off'); return { on: !!d.on }; },
   look(d, me) { props().setProperty('look', d.look === 'old' ? 'old' : 'new'); return { look: d.look === 'old' ? 'old' : 'new' }; },
 };
 
 // ---------- ข้อมูล ----------
 const clock = () => { const n = new Date(); return { d: Utilities.formatDate(n, 'Asia/Bangkok', 'yyyy-MM-dd'), at: Utilities.formatDate(n, 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss') }; };
-const view = s => ({ ...s, cats: CATS, look: props().getProperty('look') || 'new', at: clock().at });
+const view = s => ({ ...s, cats: CATS, look: props().getProperty('look') || 'new', auto: { on: props().getProperty('auto') !== 'off', opened: getJ('opened') }, at: clock().at });
 const data = {
   snap(d, me) { return { ...view(load().s), me: { u: me.u, n: me.n, role: me.role } }; },
   ops(d, me) {
@@ -194,7 +196,7 @@ const data = {
     const lock = LockService.getScriptLock(); if (!lock.tryLock(25000)) throw bad('ระบบกำลังบันทึกรายการอื่น ลองใหม่อีกครั้ง', 'busy');
     try {
       const cache = CacheService.getScriptCache(), { t, s } = load(), now = clock(), out = [], log = [];
-      let cur = s; const touched = { bills: new Set(), pays: new Set(), rooms: new Set(), exps: new Set(), props: new Set(), cons: new Set(), pics: new Set() }, gone = { pays: new Set(), exps: new Set(), cons: new Set(), pics: new Set() };
+      let cur = s; const touched = { bills: new Set(), pays: new Set(), rooms: new Set(), exps: new Set(), props: new Set(), cons: new Set(), pics: new Set(), recs: new Set() }, gone = { pays: new Set(), exps: new Set(), cons: new Set(), pics: new Set(), recs: new Set() };
       list.forEach(o => {
         if (o.id && cache.get('o:' + o.id)) { out.push({ id: o.id, ok: true, msg: 'บันทึกไว้แล้ว' }); return; }
         try {
@@ -210,7 +212,7 @@ const data = {
       save(t, s, cur, touched, gone); history(log); SpreadsheetApp.flush();
       out.forEach(r => { if (r.ok && r.id) cache.put('o:' + r.id, '1', 21600); });
       const pick = k => cur[k].filter(x => touched[k].has(x.id));
-      return { res: out, at: now.at, ch: { bills: pick('bills'), pays: pick('pays'), rooms: pick('rooms'), exps: pick('exps'), cons: pick('cons'), pics: pick('pics') }, del: { pays: [...gone.pays], exps: [...gone.exps], cons: [...gone.cons], pics: [...gone.pics] }, set: cur.set !== s.set ? cur.set : undefined };
+      return { res: out, at: now.at, ch: { bills: pick('bills'), pays: pick('pays'), rooms: pick('rooms'), exps: pick('exps'), cons: pick('cons'), pics: pick('pics'), recs: pick('recs') }, del: { pays: [...gone.pays], exps: [...gone.exps], cons: [...gone.cons], pics: [...gone.pics], recs: [...gone.recs] }, set: cur.set !== s.set ? cur.set : undefined };
     } finally { lock.releaseLock(); }
   },
   prop(d, me) { // บัญชีรับเงินเฉพาะที่พัก
@@ -219,9 +221,16 @@ const data = {
   },
 };
 
+// งานประจำวัน ตัวกลางเรียกให้เองตามเวลา เรียกซ้ำกี่ครั้งก็ไม่ลงซ้ำ และไม่ส่งข้อมูลอะไรกลับ
+function tick() {
+  const list = C.autoOps(load().s, clock().d, props().getProperty('auto') !== 'off').map(o => ({ ...o, id: 'auto-' + (o.eid || o.ym) })); if (!list.length) return {};
+  const r = data.ops({ ops: list }, { n: 'ระบบอัตโนมัติ' }); list.forEach((o, i) => { if (o.op === 'open' && r.res[i].ok) setJ('opened', { d: clock().d, ym: o.ym }); }); return {};
+}
+
 export function handle(q) {
   try {
     const a = String(q.a || ''), d = q.d || {};
+    if (a === 'tick') return { ok: true, data: tick() };
     if (Object.prototype.hasOwnProperty.call(auth, a)) return { ok: true, data: auth[a](d) };
     const me = who(q.s), f = Object.prototype.hasOwnProperty.call(account, a) ? account[a] : Object.prototype.hasOwnProperty.call(data, a) ? data[a] : null;
     if (!f) throw bad('ไม่รู้จักคำสั่งนี้');

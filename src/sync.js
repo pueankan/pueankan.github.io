@@ -16,15 +16,15 @@ export async function api(a, d) {
   if (j.error === 'unauthorized') { onGate(); const e = new Error('เข้าสู่ระบบใหม่อีกครั้ง'); e.gate = 1; throw e; }
   const e = new Error(j.error || 'ทำรายการไม่สำเร็จ'); if (j.code === 'busy' || r.status >= 500) e.net = 1; throw e;
 }
-const slim = s => ({ set: s.set, props: s.props, rooms: s.rooms, bills: s.bills, pays: s.pays, exps: s.exps, cons: s.cons || [], pics: s.pics || [] });
+const slim = s => ({ set: s.set, props: s.props, rooms: s.rooms, bills: s.bills, pays: s.pays, exps: s.exps, cons: s.cons || [], pics: s.pics || [], recs: s.recs || [] });
 function rebuild() {
   let s = S.base; if (!s) return;
   S.q.forEach(o => { try { s = C.merge(s, C.apply(s, o, o.now)); } catch { } });
   S.s = s; S.ix = C.index(s);
 }
 export function useBase(b, meta) {
-  S.base = slim(b); if (meta) { S.cats = meta.cats || S.cats; S.look = meta.look || S.look; S.at = meta.at || S.at; if (meta.me) S.me = meta.me; }
-  store.set('snap', { ...S.base, cats: S.cats, look: S.look, at: S.at, me: S.me }); rebuild();
+  S.base = slim(b); if (meta) { S.cats = meta.cats || S.cats; S.look = meta.look || S.look; S.at = meta.at || S.at; S.auto = meta.auto || S.auto; if (meta.me) S.me = meta.me; }
+  store.set('snap', { ...S.base, cats: S.cats, look: S.look, auto: S.auto, at: S.at, me: S.me }); rebuild();
 }
 export function boot() { const b = store.get('snap', null); if (b && b.me) { useBase(b, b); return true; } return false; }
 export function forget() { ['snap', 'q'].forEach(k => store.del(k)); S.q = []; S.base = S.s = S.ix = S.me = null; }

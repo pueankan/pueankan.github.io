@@ -19,8 +19,9 @@ async function allowed(req, env) {
 }
 async function pic(req, env, id) {
   const no = (m, c) => reply({ ok: false, error: m }, c); if (!/^[a-z0-9]{24,40}$/.test(id)) return no('ไม่พบรูป', 404); if (!env.PICS) return no('ยังไม่ได้เปิดที่เก็บรูป', 503);
-  if (req.method === 'POST' && req.headers.get('x-hc') !== '1') return no('คำขอไม่ถูกต้อง', 400); if (!await allowed(req, env)) return no('unauthorized', 401);
+  if (req.method !== 'GET' && req.headers.get('x-hc') !== '1') return no('คำขอไม่ถูกต้อง', 400); if (!await allowed(req, env)) return no('unauthorized', 401);
   if (req.method === 'GET') { const b = await env.PICS.get('p:' + id, 'arrayBuffer'); return b ? new Response(b, { headers: { ...SAFE, 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=31536000, immutable' } }) : no('ไม่พบรูป', 404); }
+  if (req.method === 'DELETE') { await env.PICS.delete('p:' + id); return reply({ ok: true }); }
   if (req.method !== 'POST') return no('คำขอไม่ถูกต้อง', 405);
   const b = await req.arrayBuffer(), h = new Uint8Array(b.slice(0, 3)); if (b.byteLength > 900000 || h[0] !== 255 || h[1] !== 216 || h[2] !== 255) return no('รูปใหญ่เกินไปหรือไม่ใช่รูปถ่าย', 400);
   if (await env.PICS.get('p:' + id, 'stream')) return no('รูปนี้มีอยู่แล้ว', 409); await env.PICS.put('p:' + id, b); return reply({ ok: true, data: { id } });
@@ -39,6 +40,8 @@ async function api(req, a, env) {
 }
 
 export default {
+  // Cloudflare เรียกตามเวลา ให้สคริปต์เปิดรอบและลงรายจ่ายประจำ
+  async scheduled() { const j = await gas({ a: 'tick' }); if (!j.ok) throw new Error(j.error); },
   async fetch(req, env) {
     const p = new URL(req.url).pathname;
     if (p.startsWith('/api/')) return api(req, p.slice(5), env);
