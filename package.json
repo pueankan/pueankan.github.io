@@ -1,0 +1,19 @@
+{
+  "name": "rent-web",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@fontsource/bai-jamjuree": "^6.0.2",
+    "@fontsource/ibm-plex-sans-thai": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1"
+  },
+  "type": "module"
+}
