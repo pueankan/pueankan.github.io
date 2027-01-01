@@ -134,7 +134,7 @@ const drawNew=(()=>{
       var s=(isN(a)&&isN(b)?'มิเตอร์ '+a+' – '+b+'  ·  ':'')+u+' หน่วย';
       return min&&num(d.minAmt)>0&&num(u)<num(d.minUnit)&&num(money_)===num(d.minAmt) ? s+'  ·  คิดขั้นต่ำ '+money(d.minAmt)+' บาท' : s+' × '+r+' บาท';
     };
-    var rows=[{t:'ค่าเช่า',a:money(d.rent),ic:'home',col:C.rent}];
+    var rows=[{t:d.rl||'ค่าเช่า',a:money(d.rent),ic:'home',col:C.rent}];
     if(d.f1==='ไฟหลวง') rows.push({t:'ค่าไฟ',s:'ไฟหลวง จ่ายเองกับการไฟฟ้า',a:'–',ic:'bolt',col:C.elec});
     else if(d.f1!=='' || num(d.elec)>0) rows.push({t:'ค่าไฟ',s:meter(d.f1,d.f2,d.f3,d.f4,d.elec),a:money(d.elec),ic:'bolt',col:C.elec});
     if(d.w1==='น้ำหลวง') rows.push({t:'ค่าน้ำ',s:'น้ำหลวง จ่ายเองกับการประปา',a:'–',ic:'drop',col:C.water});
@@ -322,7 +322,7 @@ const drawOld=(()=>{
     var C={rent:INK, elec:'#d98200', water:'#1583c7', trash:'#2e9d5b', carry:RED, disc:'#8e4ec6', paid:GREEN};
     var col=[278,134,134,100,116,206], heads=['รายการ','ครั้งก่อน','ครั้งนี้','หน่วย','หน่วยละ','จำนวนเงิน'];
     var rows=[];
-    rows.push({c:['ค่าเช่า','','','','',money(d.rent)], ic:'home', col:C.rent});
+    rows.push({c:[d.rl||'ค่าเช่า','','','','',money(d.rent)], ic:'home', col:C.rent});
     if(d.f1==='ไฟหลวง') rows.push({c:['ค่าไฟ','','','','','–'], note:'ไฟหลวง (ไม่รวมในบิลนี้)', ic:'bolt', col:C.elec});
     else if(d.f1!=='' || num(d.elec)>0) rows.push({c:['ค่าไฟ',d.f1,d.f2,d.f3,d.f4,money(d.elec)], ic:'bolt', col:C.elec});
     if(d.w1==='น้ำหลวง') rows.push({c:['ค่าน้ำ','','','','','–'], note:'น้ำหลวง (ไม่รวมในบิลนี้)', ic:'drop', col:C.water});

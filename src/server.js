@@ -13,12 +13,12 @@ const MAP = {
   props: { id: ['PropertyID', 's'], name: ['ชื่อที่พัก', 's'], acct: ['บัญชีรับเงินเฉพาะ', 's'], pp: ['พร้อมเพย์เฉพาะ', 's'] },
   pays: { id: ['PaymentID', 's'], bill: ['ReadingID', 's'], d: ['วันที่', 'd'], amt: ['จำนวน', 'z'], note: ['หมายเหตุ', 's'], at: ['บันทึกเมื่อ', 't'] },
   exps: { id: ['ExpenseID', 's'], d: ['วันที่', 'd'], cat: ['หมวด', 's'], prop: ['PropertyID', 's'], amt: ['จำนวน', 'z'], note: ['หมายเหตุ', 's'], at: ['บันทึกเมื่อ', 't'] },
-  cons: { id: ['รหัส', 's'], room: ['RoomID', 's'], ten: ['ผู้เช่า', 's'], tel: ['เบอร์โทร', 's'], start: ['วันเข้าอยู่', 'd'], end: ['วันหมดสัญญา', 'd'], dep: ['เงินประกัน', 'z'], note: ['หมายเหตุ', 's'], out: ['วันย้ายออก', 'd'], bill: ['บิลสุดท้าย', 's'], e0: ['ไฟก่อนออก', 'n'], e1: ['ไฟวันออก', 'n'], ec: ['ค่าไฟช่วงสุดท้าย', 'z'], w0: ['น้ำก่อนออก', 'n'], w1: ['น้ำวันออก', 'n'], wc: ['ค่าน้ำช่วงสุดท้าย', 'z'], rent: ['ค่าเช่าช่วงสุดท้าย', 'z'], dmg: ['ค่าเสียหาย', 'z'], dmgNote: ['เสียหายอะไร', 's'], owe: ['บิลค้าง', 'z'], toBill: ['หักเข้าบิล', 'z'], kept: ['หักไว้นอกบิล', 'z'], back: ['คืนประกัน', 'z'], got: ['เก็บส่วนที่ขาดแล้ว', 'ใช่|ไม่'], pid: ['PaymentID', 's'], at: ['บันทึกเมื่อ', 't'] },
+  cons: { id: ['รหัส', 's'], room: ['RoomID', 's'], ten: ['ผู้เช่า', 's'], tel: ['เบอร์โทร', 's'], start: ['วันเข้าอยู่', 'd'], end: ['วันหมดสัญญา', 'd'], dep: ['เงินประกัน', 'z'], note: ['หมายเหตุ', 's'], out: ['วันย้ายออก', 'd'], bill: ['บิลสุดท้าย', 's'], e0: ['ไฟก่อนออก', 'n'], e1: ['ไฟวันออก', 'n'], ec: ['ค่าไฟช่วงสุดท้าย', 'z'], w0: ['น้ำก่อนออก', 'n'], w1: ['น้ำวันออก', 'n'], wc: ['ค่าน้ำช่วงสุดท้าย', 'z'], rent: ['ค่าเช่าช่วงสุดท้าย', 'z'], dmg: ['ค่าเสียหาย', 'z'], dmgNote: ['เสียหายอะไร', 's'], owe: ['บิลค้าง', 'z'], toBill: ['หักเข้าบิล', 'z'], kept: ['หักไว้นอกบิล', 'z'], back: ['คืนประกัน', 'z'], got: ['เก็บส่วนที่ขาดแล้ว', 'ใช่|ไม่'], pid: ['PaymentID', 's'], at: ['บันทึกเมื่อ', 't'], first: ['ค่าเช่าแรกเข้า', 'z'], firstYm: ['ค่าเช่าแรกเข้าของเดือน', 's'], se: ['ไฟวันเข้า', 'n'], sw: ['น้ำวันเข้า', 'n'], prev: ['บิลคนก่อน', 's'], cut: ['ตัดค่าเช่าเดือนที่ไม่ได้อยู่', 'z'] },
   recs: { id: ['รหัส', 's'], cat: ['หมวด', 's'], prop: ['PropertyID', 's'], amt: ['จำนวน', 'z'], day: ['ทุกวันที่', 'z'], note: ['หมายเหตุ', 's'], fixed: ['ยอดเท่าเดิม', 'ใช่|ไม่'], from: ['เริ่มเดือน', 's'], skip: ['เดือนที่ข้าม', 's'], at: ['บันทึกเมื่อ', 't'] },
   pics: { id: ['รหัสรูป', 's'], kind: ['ชนิด', 's'], ref: ['ของรายการ', 's'], at: ['บันทึกเมื่อ', 't'] },
   set: { id: ['ID', 's'], e: ['ค่าไฟต่อหน่วย', 'z'], w: ['ค่าน้ำต่อหน่วย', 'z'], wminU: ['น้ำขั้นต่ำหน่วย', 'z'], wminB: ['ค่าน้ำขั้นต่ำ', 'z'], trash: ['เก็บค่าขยะ', 'เก็บ|ไม่เก็บ'], head: ['หัวบิล', 's'], sub: ['บรรทัดรองหัวบิล', 's'], foot: ['ข้อความท้ายบิล', 's'], due: ['กำหนดชำระ', 's'], acct: ['บัญชีรับเงิน', 's'], pp: ['พร้อมเพย์', 's'], color: ['สีบิล', 's'] },
 };
-const TEXT_SAFE = { bills: ['id', 'room'], rooms: ['id', 'tel'], pays: ['id', 'bill'], exps: ['id'], props: ['pp', 'acct'], cons: ['id', 'room', 'tel', 'bill', 'pid'], pics: ['id', 'kind', 'ref'], recs: ['id', 'from', 'skip'], set: ['pp', 'acct'] };
+const TEXT_SAFE = { bills: ['id', 'room'], rooms: ['id', 'tel'], pays: ['id', 'bill'], exps: ['id'], props: ['pp', 'acct'], cons: ['id', 'room', 'tel', 'bill', 'pid', 'firstYm', 'prev'], pics: ['id', 'kind', 'ref'], recs: ['id', 'from', 'skip'], set: ['pp', 'acct'] };
 const CATS = ['ค่าซ่อมแซม', 'ค่าไฟหลวง', 'ค่าน้ำหลวง', 'ค่าแรงช่าง/คนงาน', 'ภาษีและค่าธรรมเนียม', 'ซื้อของใช้/อุปกรณ์', 'อื่นๆ'];
 
 let ss, tz;
@@ -71,7 +71,13 @@ function load() {
   return { t, s: { set: t.set.rows[0] || {}, props: t.props.rows, rooms: t.rooms.rows, bills: t.bills.rows, pays: t.pays.rows, exps: t.exps.rows, cons: t.cons.rows, pics: t.pics.rows, recs: t.recs.rows } };
 }
 // เขียนเฉพาะช่องที่เปลี่ยน ช่องอื่นที่แอปเดิมใช้อยู่ไม่ถูกแตะ
+// แท็บของเว็บที่สร้างไว้ก่อนมีช่องใหม่ เติมหัวช่องที่ขาดให้
+function grow(tb) {
+  if (!OWN[tb.k] || !tb.sh) return; const miss = Object.keys(MAP[tb.k]).filter(f => tb.col[f] == null); if (!miss.length) return;
+  tb.sh.getRange(1, tb.width + 1, 1, miss.length).setValues([miss.map(f => MAP[tb.k][f][0])]); miss.forEach((f, i) => { tb.col[f] = tb.width + i; }); tb.width += miss.length;
+}
 function patch(tb, old, now, row) {
+  grow(tb);
   const cells = Object.keys(MAP[tb.k]).filter(f => tb.col[f] != null && old[f] !== now[f]).map(f => ({ f, c: tb.col[f], v: write(now[f], MAP[tb.k][f][1]) })).sort((a, b) => a.c - b.c);
   for (let i = 0; i < cells.length;) {
     let j = i; while (j + 1 < cells.length && cells[j + 1].c === cells[j].c + 1) j++;
@@ -87,6 +93,7 @@ function append(tb, list) {
     const f = Object.keys(MAP[tb.k]); tb.sh = open().insertSheet(OWN[tb.k], ss.getSheets().length); tb.sh.getRange(1, 1, 1, f.length).setValues([f.map(x => MAP[tb.k][x][0])]); tb.sh.setFrozenRows(1);
     tb.col = {}; f.forEach((x, i) => { tb.col[x] = i; }); tb.width = f.length; tb.last = 1;
   }
+  grow(tb);
   const m = MAP[tb.k], start = tb.last + 1, need = start + list.length - 1;
   if (tb.sh.getMaxRows() < need) tb.sh.insertRowsAfter(tb.sh.getMaxRows(), need - tb.sh.getMaxRows());
   const rg = tb.sh.getRange(start, 1, list.length, tb.width);

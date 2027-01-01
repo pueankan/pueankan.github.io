@@ -1,5 +1,5 @@
 /** @OnlyCurrentDoc */
-// เว็บห้องเช่า หลังบ้าน เวอร์ชัน 26-12-31 19:36 สร้างจากโค้ดต้นฉบับ ห้ามแก้ตรงนี้
+// เว็บห้องเช่า หลังบ้าน เวอร์ชัน 27-01-01 08:22 สร้างจากโค้ดต้นฉบับ ห้ามแก้ตรงนี้
 var HC = (() => {
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -136,9 +136,20 @@ var HC = (() => {
     return out;
   }
   var blocked = (k) => k.meter.length + k.send.length + k.money.length > 0;
+  var rentFor = (r, ym, ix) => {
+    const c = ix.con[r.id];
+    return c && c.first > 0 && c.firstYm && ymAdd(ym, 1) <= c.firstYm ? 0 : r.rent || 0;
+  };
+  var ofOld = (r, L, ix) => !!L && ((ix.consOf[r.id] || []).some((c) => c.out && c.bill === L.id) || !!(ix.con[r.id] && ix.con[r.id].prev === L.id));
+  function lastMeter(r, k, ix) {
+    const L = latest(ix, r.id), c = ix.con[r.id], old = ofOld(r, L, ix);
+    if ((!L || old) && c && isNum(c["s" + k])) return c["s" + k];
+    const g = old && (ix.consOf[r.id] || []).find((x) => x.out && x.bill === L.id);
+    if (g && isNum(g[k + "1"])) return g[k + "1"];
+    return L ? isNum(L[k + "1"]) ? L[k + "1"] : L[k + "0"] : null;
+  }
   function newBill(r, ym, s, ix) {
-    const L = latest(ix, r.id), gone = L && (ix.consOf[r.id] || []).find((c) => c.out && c.bill === L.id);
-    const e = gone && isNum(gone.e1) ? gone.e1 : L ? isNum(L.e1) ? L.e1 : L.e0 : null, w = gone && isNum(gone.w1) ? gone.w1 : L ? isNum(L.w1) ? L.w1 : L.w0 : null;
+    const L = latest(ix, r.id), gone = ofOld(r, L, ix), e = lastMeter(r, "e", ix), w = lastMeter(r, "w", ix), rent = rentFor(r, ym, ix);
     return calc({
       id: ym.replace("-", "") + "-" + r.id,
       room: r.id,
@@ -149,8 +160,8 @@ var HC = (() => {
       w1: null,
       carry: L && !gone ? L.left : 0,
       disc: 0,
-      note: "",
-      rent: r.rent || 0,
+      note: r.rent > 0 && !rent ? "ค่าเช่าเดือนนี้จ่ายตอนเข้าอยู่แล้ว" : "",
+      rent,
       er: isNum(r.er) ? r.er : s.set.e,
       wr: isNum(r.wr) ? r.wr : s.set.w,
       tr: s.set.trash ? r.trash || 0 : 0,
@@ -187,7 +198,8 @@ var HC = (() => {
   var ROOM_KEYS = ["name", "prop", "addr", "rent", "dep", "trash", "em", "ef", "wm", "wf", "wmin", "st", "ten", "tel", "note", "er", "wr", "vac", "own"];
   var SET_KEYS = ["e", "w", "wminU", "wminB", "trash", "head", "sub", "foot", "due", "acct", "pp", "color"];
   var PIC_KINDS = ["slip", "e", "w", "con", "prop"];
-  var CON0 = { id: "", room: "", ten: "", tel: "", start: "", end: "", dep: 0, note: "", out: "", bill: "", e0: null, e1: null, ec: 0, w0: null, w1: null, wc: 0, rent: 0, dmg: 0, dmgNote: "", owe: 0, toBill: 0, kept: 0, back: 0, got: false, pid: "", at: "" };
+  var CON0 = { id: "", room: "", ten: "", tel: "", start: "", end: "", dep: 0, note: "", out: "", bill: "", e0: null, e1: null, ec: 0, w0: null, w1: null, wc: 0, rent: 0, dmg: 0, dmgNote: "", owe: 0, toBill: 0, kept: 0, back: 0, got: false, pid: "", at: "", first: 0, firstYm: "", se: null, sw: null, prev: "", cut: 0 };
+  var OUT0 = { out: "", bill: "", e0: null, e1: null, ec: 0, w0: null, w1: null, wc: 0, rent: 0, dmg: 0, dmgNote: "", owe: 0, toBill: 0, kept: 0, back: 0, got: false, pid: "", cut: 0 };
   var isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
   var skipIn = (r, ym) => ({ ...r, skip: [...new Set((r.skip || "").split(" ").filter(Boolean).concat(ym))].sort().slice(-4).join(" ") });
   function recDue(s, today) {
@@ -210,14 +222,14 @@ var HC = (() => {
     return out;
   }
   function settleCalc(s, ix, r, o) {
-    const L = latest(ix, r.id), c = ix.con[r.id], last = (k) => L ? isNum(L[k + "1"]) ? L[k + "1"] : L[k + "0"] : null;
+    const L0 = latest(ix, r.id), L = ofOld(r, L0, ix) ? null : L0, c = ix.con[r.id], last = (k) => lastMeter(r, k, ix), cut = L && o.noRent ? L.rent : 0;
     const e0 = needE(r) ? last("e") : null, w0 = needW(r) ? last("w") : null, e1 = needE(r) && isNum(o.e1) ? o.e1 : e0, w1 = needW(r) && isNum(o.w1) ? o.w1 : w0;
     const er = isNum(r.er) ? r.er : s.set.e, wr = isNum(r.wr) ? r.wr : s.set.w, eu = needE(r) ? units(e0, e1) || 0 : 0, wu = needW(r) ? units(w0, w1) || 0 : 0;
     const ec = r2(eu * er), wc = r2(wu > 0 && r.wmin && wu < (s.set.wminU || 0) ? s.set.wminB || 0 : wu * wr);
-    const dep = isNum(o.dep) ? o.dep : c ? c.dep : r.dep || 0, rent = o.rent || 0, dmg = o.dmg || 0, owe = L ? L.left : 0;
+    const dep = isNum(o.dep) ? o.dep : c ? c.dep : r.dep || 0, rent = o.rent || 0, dmg = o.dmg || 0, owe = L ? r2(L.left - cut) : 0;
     const charge = r2(ec + wc + rent + dmg), back = r2(dep - owe - charge), short = back < 0 ? -back : 0, got = !!o.got && short > 0;
     const debt = Math.max(0, owe), toBill = got ? debt : Math.min(debt, dep), kept = got ? charge : Math.min(charge, r2(dep - toBill - Math.min(0, owe)));
-    return { bill: L ? L.id : "", e0, e1, eu, er, ec, w0, w1, wu, wr, wc, dep, rent, dmg, owe, charge, back, short, got, toBill: r2(toBill), kept: r2(Math.max(0, kept)) };
+    return { cut, bill: L0 ? L0.id : "", e0, e1, eu, er, ec, w0, w1, wu, wr, wc, dep, rent, dmg, owe, charge, back, short, got, toBill: r2(toBill), kept: r2(Math.max(0, kept) + Math.min(0, owe)) };
   }
   function apply(s, o, now) {
     const ix = index(s), ch = { bills: [], pays: [], rooms: [], exps: [], props: [], cons: [], pics: [], recs: [] }, del = { pays: [], exps: [], cons: [], pics: [], recs: [] };
@@ -267,7 +279,7 @@ var HC = (() => {
       case "rebill": {
         const b = bill(), r = ix.room[b.room];
         latestOnly(ix, b);
-        ch.bills.push(calc({ ...b, rent: r.rent || 0, er: isNum(r.er) ? r.er : s.set.e, wr: isNum(r.wr) ? r.wr : s.set.w, tr: s.set.trash ? r.trash || 0 : 0 }, r, s.set));
+        ch.bills.push(calc({ ...b, rent: rentFor(r, b.ym, ix), er: isNum(r.er) ? r.er : s.set.e, wr: isNum(r.wr) ? r.wr : s.set.w, tr: s.set.trash ? r.trash || 0 : 0 }, r, s.set));
         return done("คิดบิลใหม่แล้ว");
       }
       case "sent": {
@@ -370,6 +382,16 @@ var HC = (() => {
           if (k in x) n[k] = String(x[k] == null ? "" : x[k]).trim();
         });
         if ("dep" in x) n.dep = money(x.dep || 0);
+        if (!c && r.st === VACANT) {
+          const L = latest(ix, r.id);
+          n.prev = L ? L.id : "";
+        }
+        if ("first" in x) n.first = money(x.first || 0);
+        if ("firstYm" in x) n.firstYm = /^\d{4}-\d{2}$/.test(x.firstYm) ? x.firstYm : "";
+        if ("se" in x) n.se = numOrNull(x.se);
+        if ("sw" in x) n.sw = numOrNull(x.sw);
+        if (n.first < 0) throw err("ค่าเช่าติดลบไม่ได้");
+        if ([n.se, n.sw].some((v) => v != null && !(v >= 0 && v < WRAP))) throw err("เลขมิเตอร์ต้องไม่เกิน 4 หลัก");
         if (n.dep < 0) throw err("เงินประกันติดลบไม่ได้");
         if (n.start && !isDay(n.start) || n.end && !isDay(n.end)) throw err("วันที่ไม่ถูกต้อง");
         if (n.start && n.end && n.end <= n.start) throw err("วันหมดสัญญาต้องหลังวันเข้าอยู่");
@@ -385,12 +407,12 @@ var HC = (() => {
         return done("ลบสัญญาแล้ว");
       }
       case "settle": {
-        const r = room(), L = latest(ix, r.id), old = ix.con[r.id], d = o.d || now.d;
+        const r = room(), L0 = latest(ix, r.id), L = ofOld(r, L0, ix) ? null : L0, old = ix.con[r.id], d = o.d || now.d;
         if ((s.cons || []).some((c2) => c2.id === o.cid && c2.out)) return done("บันทึกไว้แล้ว");
         if (r.st === VACANT) throw err("ห้องนี้ว่างอยู่แล้ว");
         if (!isDay(d) || d > now.d) throw err("วันย้ายออกเป็นวันข้างหน้า");
         if (L && waitsMeter(L, r)) throw err("จดมิเตอร์บิลรอบนี้ของห้องก่อน");
-        const v = { e1: numOrNull(o.e1), w1: numOrNull(o.w1), dep: "dep" in o ? money(o.dep || 0) : void 0, rent: money(o.rent || 0), dmg: money(o.dmg || 0), got: o.got };
+        const v = { e1: numOrNull(o.e1), w1: numOrNull(o.w1), dep: "dep" in o ? money(o.dep || 0) : void 0, rent: money(o.rent || 0), dmg: money(o.dmg || 0), got: o.got, noRent: o.noRent };
         if (v.rent < 0 || v.dmg < 0 || v.dep < 0) throw err("จำนวนเงินติดลบไม่ได้");
         const k = settleCalc(s, ix, r, v);
         if (needE(r)) {
@@ -402,14 +424,16 @@ var HC = (() => {
           if (m) throw err("มิเตอร์น้ำ " + m);
         }
         const c = { ...old || { ...CON0, id: need(o.cid, "รายการไม่ครบ"), room: r.id, ten: r.ten, tel: r.tel, at: now.at }, out: d, bill: k.bill, dmgNote: String(o.dmgNote || "").trim(), pid: "" };
-        ["e0", "e1", "ec", "w0", "w1", "wc", "dep", "rent", "dmg", "owe", "toBill", "kept", "back", "got"].forEach((f) => {
+        ["e0", "e1", "ec", "w0", "w1", "wc", "dep", "rent", "dmg", "owe", "toBill", "kept", "back", "got", "cut"].forEach((f) => {
           c[f] = k[f];
         });
-        if (L && L.left > 0) {
+        const M = L && k.cut ? { ...L, disc: r2(L.disc + k.cut), total: r2(L.total - k.cut), left: r2(L.left - k.cut) } : L;
+        if (M && M !== L && M.left <= 0) ch.bills.push({ ...M, sentAt: L.sentAt || now.at, sentTot: M.total });
+        if (M && M.left > 0) {
           c.pid = need(o.pid, "รายการไม่ครบ");
           const p = { id: o.pid, bill: L.id, d, amt: k.toBill, note: k.toBill > 0 ? "หักจากเงินประกันตอนย้ายออก" : "ย้ายออก ยังค้าง", at: now.at };
           ch.pays.push(p);
-          ch.bills.push({ ...sumPay(L, s.pays.concat(p)), sentAt: L.sentAt || now.at, sentTot: L.total });
+          ch.bills.push({ ...sumPay(M, s.pays.concat(p)), sentAt: L.sentAt || now.at, sentTot: M.total });
         }
         ch.cons.push(c);
         ch.rooms.push({ ...r, st: VACANT, ten: "", tel: "", vac: d });
@@ -419,11 +443,10 @@ var HC = (() => {
         const c = need((s.cons || []).find((x) => x.id === o.cid), "ไม่พบสัญญานี้"), r = need(ix.room[c.room], "ไม่พบห้องนี้"), L = latest(ix, r.id);
         if (!c.out) return done("ยกเลิกไปแล้ว");
         if (r.st !== VACANT || L && L.id !== c.bill) throw err("ยกเลิกไม่ได้แล้ว ห้องนี้มีคนใหม่หรือเปิดรอบใหม่ไปแล้ว");
-        if (c.pid && s.pays.some((p) => p.id === c.pid)) {
-          del.pays.push(c.pid);
-          ch.bills.push(sumPay(L, s.pays.filter((p) => p.id !== c.pid)));
-        }
-        ch.cons.push({ ...CON0, id: c.id, room: c.room, ten: c.ten, tel: c.tel, start: c.start, end: c.end, dep: c.dep, note: c.note, at: c.at });
+        const M = L && c.cut ? { ...L, disc: r2(L.disc - c.cut), total: r2(L.total + c.cut), sentTot: r2(L.total + c.cut) } : L;
+        if (c.pid && s.pays.some((p) => p.id === c.pid)) del.pays.push(c.pid);
+        if (L && (c.pid || c.cut)) ch.bills.push(sumPay(M, s.pays.filter((p) => p.id !== c.pid)));
+        ch.cons.push({ ...c, ...OUT0 });
         ch.rooms.push({ ...r, st: TENANT, ten: c.ten, tel: c.tel, vac: "" });
         return done("ยกเลิกการย้ายออกแล้ว");
       }
@@ -520,12 +543,12 @@ var HC = (() => {
     props: { id: ["PropertyID", "s"], name: ["ชื่อที่พัก", "s"], acct: ["บัญชีรับเงินเฉพาะ", "s"], pp: ["พร้อมเพย์เฉพาะ", "s"] },
     pays: { id: ["PaymentID", "s"], bill: ["ReadingID", "s"], d: ["วันที่", "d"], amt: ["จำนวน", "z"], note: ["หมายเหตุ", "s"], at: ["บันทึกเมื่อ", "t"] },
     exps: { id: ["ExpenseID", "s"], d: ["วันที่", "d"], cat: ["หมวด", "s"], prop: ["PropertyID", "s"], amt: ["จำนวน", "z"], note: ["หมายเหตุ", "s"], at: ["บันทึกเมื่อ", "t"] },
-    cons: { id: ["รหัส", "s"], room: ["RoomID", "s"], ten: ["ผู้เช่า", "s"], tel: ["เบอร์โทร", "s"], start: ["วันเข้าอยู่", "d"], end: ["วันหมดสัญญา", "d"], dep: ["เงินประกัน", "z"], note: ["หมายเหตุ", "s"], out: ["วันย้ายออก", "d"], bill: ["บิลสุดท้าย", "s"], e0: ["ไฟก่อนออก", "n"], e1: ["ไฟวันออก", "n"], ec: ["ค่าไฟช่วงสุดท้าย", "z"], w0: ["น้ำก่อนออก", "n"], w1: ["น้ำวันออก", "n"], wc: ["ค่าน้ำช่วงสุดท้าย", "z"], rent: ["ค่าเช่าช่วงสุดท้าย", "z"], dmg: ["ค่าเสียหาย", "z"], dmgNote: ["เสียหายอะไร", "s"], owe: ["บิลค้าง", "z"], toBill: ["หักเข้าบิล", "z"], kept: ["หักไว้นอกบิล", "z"], back: ["คืนประกัน", "z"], got: ["เก็บส่วนที่ขาดแล้ว", "ใช่|ไม่"], pid: ["PaymentID", "s"], at: ["บันทึกเมื่อ", "t"] },
+    cons: { id: ["รหัส", "s"], room: ["RoomID", "s"], ten: ["ผู้เช่า", "s"], tel: ["เบอร์โทร", "s"], start: ["วันเข้าอยู่", "d"], end: ["วันหมดสัญญา", "d"], dep: ["เงินประกัน", "z"], note: ["หมายเหตุ", "s"], out: ["วันย้ายออก", "d"], bill: ["บิลสุดท้าย", "s"], e0: ["ไฟก่อนออก", "n"], e1: ["ไฟวันออก", "n"], ec: ["ค่าไฟช่วงสุดท้าย", "z"], w0: ["น้ำก่อนออก", "n"], w1: ["น้ำวันออก", "n"], wc: ["ค่าน้ำช่วงสุดท้าย", "z"], rent: ["ค่าเช่าช่วงสุดท้าย", "z"], dmg: ["ค่าเสียหาย", "z"], dmgNote: ["เสียหายอะไร", "s"], owe: ["บิลค้าง", "z"], toBill: ["หักเข้าบิล", "z"], kept: ["หักไว้นอกบิล", "z"], back: ["คืนประกัน", "z"], got: ["เก็บส่วนที่ขาดแล้ว", "ใช่|ไม่"], pid: ["PaymentID", "s"], at: ["บันทึกเมื่อ", "t"], first: ["ค่าเช่าแรกเข้า", "z"], firstYm: ["ค่าเช่าแรกเข้าของเดือน", "s"], se: ["ไฟวันเข้า", "n"], sw: ["น้ำวันเข้า", "n"], prev: ["บิลคนก่อน", "s"], cut: ["ตัดค่าเช่าเดือนที่ไม่ได้อยู่", "z"] },
     recs: { id: ["รหัส", "s"], cat: ["หมวด", "s"], prop: ["PropertyID", "s"], amt: ["จำนวน", "z"], day: ["ทุกวันที่", "z"], note: ["หมายเหตุ", "s"], fixed: ["ยอดเท่าเดิม", "ใช่|ไม่"], from: ["เริ่มเดือน", "s"], skip: ["เดือนที่ข้าม", "s"], at: ["บันทึกเมื่อ", "t"] },
     pics: { id: ["รหัสรูป", "s"], kind: ["ชนิด", "s"], ref: ["ของรายการ", "s"], at: ["บันทึกเมื่อ", "t"] },
     set: { id: ["ID", "s"], e: ["ค่าไฟต่อหน่วย", "z"], w: ["ค่าน้ำต่อหน่วย", "z"], wminU: ["น้ำขั้นต่ำหน่วย", "z"], wminB: ["ค่าน้ำขั้นต่ำ", "z"], trash: ["เก็บค่าขยะ", "เก็บ|ไม่เก็บ"], head: ["หัวบิล", "s"], sub: ["บรรทัดรองหัวบิล", "s"], foot: ["ข้อความท้ายบิล", "s"], due: ["กำหนดชำระ", "s"], acct: ["บัญชีรับเงิน", "s"], pp: ["พร้อมเพย์", "s"], color: ["สีบิล", "s"] }
   };
-  var TEXT_SAFE = { bills: ["id", "room"], rooms: ["id", "tel"], pays: ["id", "bill"], exps: ["id"], props: ["pp", "acct"], cons: ["id", "room", "tel", "bill", "pid"], pics: ["id", "kind", "ref"], recs: ["id", "from", "skip"], set: ["pp", "acct"] };
+  var TEXT_SAFE = { bills: ["id", "room"], rooms: ["id", "tel"], pays: ["id", "bill"], exps: ["id"], props: ["pp", "acct"], cons: ["id", "room", "tel", "bill", "pid", "firstYm", "prev"], pics: ["id", "kind", "ref"], recs: ["id", "from", "skip"], set: ["pp", "acct"] };
   var CATS = ["ค่าซ่อมแซม", "ค่าไฟหลวง", "ค่าน้ำหลวง", "ค่าแรงช่าง/คนงาน", "ภาษีและค่าธรรมเนียม", "ซื้อของใช้/อุปกรณ์", "อื่นๆ"];
   var ss;
   var tz;
@@ -601,7 +624,18 @@ var HC = (() => {
     });
     return { t, s: { set: t.set.rows[0] || {}, props: t.props.rows, rooms: t.rooms.rows, bills: t.bills.rows, pays: t.pays.rows, exps: t.exps.rows, cons: t.cons.rows, pics: t.pics.rows, recs: t.recs.rows } };
   }
+  function grow(tb) {
+    if (!OWN[tb.k] || !tb.sh) return;
+    const miss = Object.keys(MAP[tb.k]).filter((f) => tb.col[f] == null);
+    if (!miss.length) return;
+    tb.sh.getRange(1, tb.width + 1, 1, miss.length).setValues([miss.map((f) => MAP[tb.k][f][0])]);
+    miss.forEach((f, i) => {
+      tb.col[f] = tb.width + i;
+    });
+    tb.width += miss.length;
+  }
   function patch(tb, old, now, row) {
+    grow(tb);
     const cells = Object.keys(MAP[tb.k]).filter((f) => tb.col[f] != null && old[f] !== now[f]).map((f) => ({ f, c: tb.col[f], v: write(now[f], MAP[tb.k][f][1]) })).sort((a, b) => a.c - b.c);
     for (let i = 0; i < cells.length; ) {
       let j = i;
@@ -628,6 +662,7 @@ var HC = (() => {
       tb.width = f.length;
       tb.last = 1;
     }
+    grow(tb);
     const m = MAP[tb.k], start = tb.last + 1, need2 = start + list.length - 1;
     if (tb.sh.getMaxRows() < need2) tb.sh.insertRowsAfter(tb.sh.getMaxRows(), need2 - tb.sh.getMaxRows());
     const rg = tb.sh.getRange(start, 1, list.length, tb.width);
