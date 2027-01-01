@@ -160,13 +160,23 @@ function mHead() { const a = mBills(), w = a.filter(b => C.waitsMeter(b, room(b)
 function meterHead() { const e = $('#mhead'); if (e) e.innerHTML = String(mHead()); const k = $('#dock'); if (k) k.innerHTML = String(dock()); const w = meterList().length, f = $('#mfoot'), n = sendList().length; if (f) f.innerHTML = !w && n && mShow && mShow.size ? String(h`<div style="padding-top:26px"><button class="btn pri big w" data-act="sendrun">จดครบแล้ว ไปส่งบิล ${n} ห้อง${ico('next')}</button></div>`) : ''; }
 function mCard(b) {
   const r = room(b), e = C.needE(r), w = C.needW(r), ok = !C.waitsMeter(b, r);
-  return h`<li class="mt ${ok ? 'ok' : ''}" id="mt-${b.id}" data-b="${b.id}"><div class="mh"><div><b>${r.name}</b>${r.addr && h`<p class="ad">${ico('pin')}บ้านเลขที่ ${r.addr}</p>`}</div>${ok && h`<span class="sv">${ico('check')}จดแล้ว</span>`}</div><div class="f2 ${e && w ? '' : 'o'}">${e && mField(b, 'e', b.e0, b.e1)}${w && mField(b, 'w', b.w0, b.w1)}</div></li>`;
+  return h`<li class="mt ${ok ? 'ok' : ''}" id="mt-${b.id}" data-b="${b.id}"><div class="mh"><div><b>${r.name}</b>${r.addr && h`<p class="ad">${ico('pin')}บ้านเลขที่ ${r.addr}</p>`}</div>${ok && h`<span class="sv">${ico('check')}จดแล้ว</span>`}</div><div class="f2 ${e && w ? '' : 'o'}">${e && mField(b, 'e', b.e0, b.e1)}${w && mField(b, 'w', b.w0, b.w1)}</div>${r.em === GOV && h`<p class="gv"><span>${ico('bolt')}ไฟหลวง ผู้เช่าจ่ายเอง</span><button type="button" class="lnk sm" data-act="ungov" data-v="${b.id}">จดมิเตอร์แทน</button></p>`}</li>`;
+}
+// สลับห้องเป็นไฟหลวงหรือมิเตอร์จากหน้าจดมิเตอร์ แล้วคิดบิลรอบนี้ใหม่ให้เลย
+const GOV = 'ไฟหลวง';
+function setE(id, em) {
+  const b = S.ix.bill[id]; try { act({ op: 'room', room: b.room, set: { em } }, true); act({ op: 'meter', bill: id }, true); } catch (e) { return toast(e.message, { bad: 1 }); }
+  const n = S.ix.bill[id], r = room(n), c = $('#mt-' + CSS.escape(id)); if (c && (C.needE(r) || C.needW(r))) { c.outerHTML = String(mCard(n)); refresh('sync'); } else refresh('act'); meterHead(); toast(r.name + (em === GOV ? ' เป็นไฟหลวงแล้ว' : ' กลับมาจดมิเตอร์ไฟ'));
+}
+async function gov(id) {
+  const r = room(S.ix.bill[id]);
+  if (await ask(r.name + ' เป็นไฟหลวงใช่ไหม', h`<p>ผู้เช่าจ่ายค่าไฟกับการไฟฟ้าเอง บิลจะไม่มีค่าไฟ และไม่ต้องจดมิเตอร์ไฟห้องนี้อีก เริ่มตั้งแต่บิลรอบนี้</p>`, 'ใช่ ไฟหลวง')) setE(id, GOV);
 }
 function mField(b, k, prev, cur) {
   return h`<div class="mf" data-k="${k}"><span class="lb">${ico(k === 'e' ? 'bolt' : 'drop')}${k === 'e' ? 'ไฟ' : 'น้ำ'}${(() => { const p = picsOf(k, b.id)[0]; return h`<button type="button" class="cam ${p ? 'has' : ''}" data-act="mpic" data-v="${b.id}" data-k="${k}" aria-label="${p ? 'ดูรูปมิเตอร์' : 'ถ่ายรูปมิเตอร์'}">${ico(p ? 'photo' : 'cam')}</button>`; })()}</span><span class="pv"><span>ครั้งก่อน <b class="n">${prev == null ? '-' : prev}</b></span><button type="button" data-act="mprev" data-v="${b.id}" data-k="${k}">แก้</button></span><input id="m${k}-${b.id}" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" autocomplete="off" maxlength="6" placeholder="วันนี้" aria-label="เลขมิเตอร์${k === 'e' ? 'ไฟ' : 'น้ำ'} ${room(b).name} ครั้งก่อน ${prev == null ? 0 : prev}" value="${cur == null ? '' : cur}"><p class="us" aria-live="polite">${mUse(b, k, prev, cur)}</p></div>`;
 }
 function mUse(b, k, prev, cur) {
-  if (cur == null) return '';
+  if (cur == null) return k === 'e' ? h`<button type="button" class="lnk sm" data-act="gov" data-v="${b.id}">ห้องนี้ไฟหลวง</button>` : '';
   const bad = C.badReading(prev, cur, k); if (bad) return h`<span class="out">${bad}</span>`;
   const u = C.units(prev, cur), x = C.calc({ ...b, [k + '0']: prev, [k + '1']: cur }, room(b), S.s.set), L = S.ix.byRoom[b.room][1], last = L ? L[k + 'u'] : 0, odd = C.oddUse(k, u, last);
   return h`<span class="${odd ? 'wt' : 'mut'}">${F(u)} หน่วย ${F(x[k + 'c'])} บาท${odd && h`<br>มากกว่ารอบก่อน (${F(last || 0)}) ดูเลขอีกครั้ง`}</span>`;
@@ -544,7 +554,7 @@ const A = {
   tick: v => { if (pick.has(v)) pick.delete(v); else pick.add(v); paint(true); },
   paypick: async () => { const l = [...pick].map(i => S.ix.bill[i]).filter(b => b && b.left > 0), t = C.totals(l).left; if (!await ask('รับครบ ' + l.length + ' ห้อง ใช่ไหม', h`<div class="list"><dl>${l.map(b => h`<div class="kv"><dt>${room(b).name}</dt><dd class="n">${F(b.left)}</dd></div>`)}</dl></div><div class="kv sum"><dt>รวม</dt><dd class="n">${F(t)}</dd></div>`, 'รับครบ')) return; let n = 0; l.forEach(b => { try { act({ op: 'pay', bill: b.id, pid: uid(), amt: b.left, d: clock().d }, true); n++; } catch (e) { toast(e.message, { bad: 1 }); } }); pick = null; paint(true); toast('รับเงินแล้ว ' + n + ' ห้อง ' + F(t) + ' บาท'); },
   paypart: v => paySheet(v, true), fullpay: v => { const b = S.ix.bill[v], pid = uid(); run({ op: 'pay', bill: v, pid, amt: b.left, d: clock().d }, { msg: room(b).name + ' รับครบ ' + F(b.left) + ' บาท', undo: { op: 'unpay', pid } }); },
-  owe: v => oweSheet(v), oweall: oweAll, entry: v => sendDoc(C.entryData(S.s.cons.find(c => c.id === v), S.s, S.ix), 'ใบรับเงินแรกเข้า'),
+  gov: v => gov(v), ungov: v => setE(v, C.METER), owe: v => oweSheet(v), oweall: oweAll, entry: v => sendDoc(C.entryData(S.s.cons.find(c => c.id === v), S.s, S.ix), 'ใบรับเงินแรกเข้า'),
   deferall: async () => { const l = C.blockers(S.s, S.ix).money; if (!await ask('ยกยอดทั้ง ' + l.length + ' ห้องไหม', 'ยังไม่ได้รับเงินเลย รวม ' + F(C.totals(l).left) + ' บาท จะไปอยู่ในบิลรอบใหม่', 'ยกยอดทั้งหมด')) return; l.forEach(b => { try { act({ op: 'defer', bill: b.id, pid: uid() }, true); } catch (e) { toast(e.message, { bad: 1 }); } }); refresh('act'); },
   opengo: v => { if (run({ op: 'open', ym: v })) { shutAll(); S.ym = null; mShow = null; bTab = null; go('home'); paint(); scrollTo(0, 0); } },
   room: v => roomSheet(v), editroom: v => roomForm(v), addroom: () => roomForm(), movein: v => conForm(v), addbill: v => run({ op: 'addbill', room: v }),
